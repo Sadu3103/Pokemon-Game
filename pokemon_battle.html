@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pokémon Battle Simulator</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323:wght@400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --red: #e63946;
+    --yellow: #ffd60a;
+    --dark: #0a0a0f;
+    --panel: #12121a;
+    --border: #2a2a3a;
+    --text: #e8e8f0;
+    --muted: #888899;
+    --green: #06d6a0;
+    --blue: #4cc9f0;
+    --hp-high: #06d6a0;
+    --hp-mid: #ffd60a;
+    --hp-low: #e63946;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--dark);
+    color: var(--text);
+    font-family: 'VT323', monospace;
+    font-size: 20px;
+    min-height: 100vh;
+    background-image:
+      radial-gradient(ellipse at 20% 20%, rgba(230,57,70,0.08) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 80%, rgba(76,201,240,0.08) 0%, transparent 50%);
+  }
+
+  h1 {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 14px;
+    text-align: center;
+    padding: 24px 16px 12px;
+    color: var(--yellow);
+    text-shadow: 2px 2px 0 #b8960a, 4px 4px 0 rgba(0,0,0,0.5);
+    letter-spacing: 2px;
+  }
+
+  .subtitle {
+    text-align: center;
+    color: var(--muted);
+    font-size: 16px;
+    margin-bottom: 20px;
+  }
+
+  .container { max-width: 900px; margin: 0 auto; padding: 0 16px 40px; }
+
+  /* SETUP PANEL */
+  .setup-panel {
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 4px;
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+
+  .setup-title {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 10px;
+    color: var(--blue);
+    margin-bottom: 20px;
+    letter-spacing: 1px;
+  }
+
+  .setup-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .field-group label {
+    display: block;
+    color: var(--muted);
+    font-size: 14px;
+    margin-bottom: 6px;
+    letter-spacing: 1px;
+  }
+
+  .field-group select, .field-group input {
+    width: 100%;
+    background: #0a0a0f;
+    border: 2px solid var(--border);
+    color: var(--text);
+    font-family: 'VT323', monospace;
+    font-size: 20px;
+    padding: 8px 12px;
+    border-radius: 2px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  .field-group select:focus, .field-group input:focus {
+    border-color: var(--yellow);
+  }
+
+  .field-group select option { background: #12121a; }
+
+  .btn {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 10px;
+    padding: 14px 24px;
+    border: none;
+    border-radius: 2px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: transform 0.1s, box-shadow 0.1s;
+    outline: none;
+  }
+
+  .btn:active { transform: translateY(2px); box-shadow: none !important; }
+
+  .btn-primary {
+    background: var(--yellow);
+    color: #0a0a0f;
+    box-shadow: 0 4px 0 #b8960a;
+    width: 100%;
+  }
+
+  .btn-primary:hover { background: #ffe033; }
+  .btn-primary:disabled { background: #444; color: #777; box-shadow: 0 4px 0 #222; cursor: not-allowed; }
+
+  /* BATTLE ARENA */
+  .arena { display: none; }
+  .arena.active { display: block; }
+
+  .field {
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 4px;
+    padding: 20px;
+    margin-bottom: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .field::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--yellow), transparent);
+    opacity: 0.4;
+  }
+
+  .combatants {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 16px;
+    align-items: center;
+  }
+
+  .vs {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 12px;
+    color: var(--red);
+    text-align: center;
+  }
+
+  .pokemon-card { text-align: center; }
+
+  .pokemon-card.enemy { text-align: center; }
+
+  .poke-sprite {
+    width: 96px;
+    height: 96px;
+    image-rendering: pixelated;
+    filter: drop-shadow(0 4px 8px rgba(0,0,0,0.6));
+    transition: transform 0.2s;
+  }
+
+  .poke-sprite.shake {
+    animation: shake 0.4s ease;
+  }
+
+  .poke-sprite.bounce {
+    animation: bounce 0.4s ease;
+  }
+
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    20% { transform: translateX(-6px); }
+    40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(4px); }
+  }
+
+  @keyframes bounce {
+    0%,100% { transform: translateY(0); }
+    30% { transform: translateY(-10px); }
+    60% { transform: translateY(-4px); }
+  }
+
+  .poke-name {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 9px;
+    color: var(--text);
+    margin: 10px 0 4px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .poke-level {
+    font-size: 15px;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  .poke-types {
+    display: flex;
+    gap: 4px;
+    justify-content: center;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+
+  .type-badge {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 7px;
+    padding: 3px 6px;
+    border-radius: 2px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+
+  .hp-bar-wrap { width: 100%; }
+
+  .hp-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 14px;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+
+  .hp-bar {
+    height: 10px;
+    background: #1a1a2a;
+    border-radius: 2px;
+    overflow: hidden;
+    border: 1px solid #2a2a3a;
+  }
+
+  .hp-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.4s ease, background 0.4s;
+  }
+
+  /* MOVE PANEL */
+  .move-panel {
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 4px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+
+  .move-panel-title {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 8px;
+    color: var(--muted);
+    margin-bottom: 12px;
+    letter-spacing: 1px;
+  }
+
+  .moves-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .move-btn {
+    background: #0a0a0f;
+    border: 2px solid var(--border);
+    color: var(--text);
+    font-family: 'VT323', monospace;
+    font-size: 19px;
+    padding: 10px 14px;
+    border-radius: 2px;
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 0.15s, background 0.15s;
+    line-height: 1.2;
+  }
+
+  .move-btn:hover:not(:disabled) {
+    background: #1a1a2a;
+    border-color: var(--yellow);
+    color: var(--yellow);
+  }
+
+  .move-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .move-pp {
+    display: block;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  /* LOG */
+  .battle-log {
+    background: #0a0a0f;
+    border: 2px solid var(--border);
+    border-radius: 4px;
+    padding: 16px;
+    height: 160px;
+    overflow-y: auto;
+    font-size: 19px;
+    line-height: 1.6;
+  }
+
+  .log-line { padding: 1px 0; }
+  .log-line.player { color: var(--blue); }
+  .log-line.enemy { color: var(--red); }
+  .log-line.system { color: var(--yellow); }
+  .log-line.info { color: var(--muted); }
+  .log-line.win { color: var(--green); font-family: 'Press Start 2P', monospace; font-size: 10px; }
+
+  .result-bar {
+    display: none;
+    text-align: center;
+    padding: 20px;
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 4px;
+    margin-bottom: 16px;
+  }
+
+  .result-bar.active { display: block; }
+
+  .result-title {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 14px;
+    margin-bottom: 16px;
+  }
+
+  .result-title.win { color: var(--green); }
+  .result-title.loss { color: var(--red); }
+
+  /* TYPE COLORS */
+  .t-normal { background:#A8A878; color:#fff; }
+  .t-fire { background:#F08030; color:#fff; }
+  .t-water { background:#6890F0; color:#fff; }
+  .t-electric { background:#F8D030; color:#000; }
+  .t-grass { background:#78C850; color:#fff; }
+  .t-ice { background:#98D8D8; color:#000; }
+  .t-fighting { background:#C03028; color:#fff; }
+  .t-poison { background:#A040A0; color:#fff; }
+  .t-ground { background:#E0C068; color:#000; }
+  .t-flying { background:#A890F0; color:#fff; }
+  .t-psychic { background:#F85888; color:#fff; }
+  .t-bug { background:#A8B820; color:#fff; }
+  .t-rock { background:#B8A038; color:#fff; }
+  .t-ghost { background:#705898; color:#fff; }
+  .t-dragon { background:#7038F8; color:#fff; }
+  .t-dark { background:#705848; color:#fff; }
+  .t-steel { background:#B8B8D0; color:#000; }
+  .t-fairy { background:#EE99AC; color:#fff; }
+
+  .loading-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10,10,15,0.92);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    display: none;
+  }
+
+  .loading-overlay.active { display: flex; }
+
+  .loading-spinner {
+    width: 40px;
+    height: 40px;
+    border: 3px solid var(--border);
+    border-top-color: var(--yellow);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin-bottom: 16px;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading-text {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 10px;
+    color: var(--yellow);
+    letter-spacing: 1px;
+  }
+
+  .status-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+    font-size: 15px;
+    color: var(--muted);
+  }
+
+  .turn-counter {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 8px;
+    color: var(--blue);
+  }
+
+  @media (max-width: 600px) {
+    .setup-grid { grid-template-columns: 1fr; }
+    .combatants { grid-template-columns: 1fr auto 1fr; gap: 8px; }
+    .poke-sprite { width: 72px; height: 72px; }
+    h1 { font-size: 11px; }
+    .moves-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="loading-spinner"></div>
+  <div class="loading-text" id="loadingText">LOADING...</div>
+</div>
+
+<div class="container">
+  <h1>POKÉMON BATTLE<br>SIMULATOR</h1>
+  <p class="subtitle">pulls live from PokéAPI &bull; Gen I–IX</p>
+
+  <!-- SETUP -->
+  <div class="setup-panel" id="setupPanel">
+    <div class="setup-title">⚙ MATCH CONFIGURATION</div>
+    <div class="setup-grid">
+      <div class="field-group">
+        <label>YOUR POKÉMON TYPE (or Any)</label>
+        <select id="playerType">
+          <option value="any">⬡ Any Type</option>
+        </select>
+      </div>
+      <div class="field-group">
+        <label>OPPONENT TYPE (or Any)</label>
+        <select id="enemyType">
+          <option value="any">⬡ Any Type</option>
+        </select>
+      </div>
+      <div class="field-group">
+        <label>YOUR LEVEL (1–100)</label>
+        <input type="number" id="playerLevel" value="50" min="1" max="100">
+      </div>
+      <div class="field-group">
+        <label>OPPONENT LEVEL (1–100)</label>
+        <input type="number" id="enemyLevel" value="50" min="1" max="100">
+      </div>
+      <div class="field-group">
+        <label>GENERATION FILTER</label>
+        <select id="genFilter">
+          <option value="all">All Generations</option>
+          <option value="1">Gen I (1–151)</option>
+          <option value="2">Gen II (152–251)</option>
+          <option value="3">Gen III (252–386)</option>
+          <option value="4">Gen IV (387–493)</option>
+          <option value="5">Gen V (494–649)</option>
+          <option value="6">Gen VI (650–721)</option>
+          <option value="7">Gen VII (722–809)</option>
+          <option value="8">Gen VIII (810–905)</option>
+        </select>
+      </div>
+      <div class="field-group">
+        <label>BATTLE FORMAT</label>
+        <select id="battleFormat">
+          <option value="standard">Standard (4 Moves)</option>
+          <option value="random">Chaos (Random Moves)</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn btn-primary" id="startBtn" onclick="startBattle()">▶ START BATTLE</button>
+  </div>
+
+  <!-- ARENA -->
+  <div class="arena" id="arena">
+    <div class="status-bar">
+      <span id="turnCounter" class="turn-counter">TURN 1</span>
+      <span id="battleStatus">Your move!</span>
+    </div>
+
+    <div class="field">
+      <div class="combatants">
+        <!-- PLAYER -->
+        <div class="pokemon-card" id="playerCard">
+          <img class="poke-sprite" id="playerSprite" src="" alt="">
+          <div class="poke-name" id="playerName">---</div>
+          <div class="poke-level" id="playerLevelDisplay">Lv.--</div>
+          <div class="poke-types" id="playerTypes"></div>
+          <div class="hp-bar-wrap">
+            <div class="hp-label">
+              <span>HP</span>
+              <span id="playerHPText">-- / --</span>
+            </div>
+            <div class="hp-bar"><div class="hp-fill" id="playerHPBar" style="width:100%;background:var(--hp-high)"></div></div>
+          </div>
+        </div>
+
+        <div class="vs">VS</div>
+
+        <!-- ENEMY -->
+        <div class="pokemon-card enemy" id="enemyCard">
+          <img class="poke-sprite" id="enemySprite" src="" alt="">
+          <div class="poke-name" id="enemyName">---</div>
+          <div class="poke-level" id="enemyLevelDisplay">Lv.--</div>
+          <div class="poke-types" id="enemyTypes"></div>
+          <div class="hp-bar-wrap">
+            <div class="hp-label">
+              <span>HP</span>
+              <span id="enemyHPText">-- / --</span>
+            </div>
+            <div class="hp-bar"><div class="hp-fill" id="enemyHPBar" style="width:100%;background:var(--hp-high)"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MOVES -->
+    <div class="move-panel" id="movePanel">
+      <div class="move-panel-title">▸ CHOOSE A MOVE</div>
+      <div class="moves-grid" id="movesGrid"></div>
+    </div>
+
+    <!-- LOG -->
+    <div class="battle-log" id="battleLog"></div>
+
+    <!-- RESULT -->
+    <div class="result-bar" id="resultBar">
+      <div class="result-title" id="resultTitle"></div>
+      <button class="btn btn-primary" onclick="resetBattle()">▶ PLAY AGAIN</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const TYPES = ['normal','fire','water','electric','grass','ice','fighting','poison','ground','flying','psychic','bug','rock','ghost','dragon','dark','steel','fairy'];
+const GEN_RANGES = { '1':[1,151], '2':[152,251], '3':[252,386], '4':[387,493], '5':[494,649], '6':[650,721], '7':[722,809], '8':[810,905], 'all':[1,905] };
+
+// Populate type dropdowns
+function populateTypes() {
+  ['playerType','enemyType'].forEach(id => {
+    const sel = document.getElementById(id);
+    TYPES.forEach(t => {
+      const o = document.createElement('option');
+      o.value = t; o.textContent = t.charAt(0).toUpperCase() + t.slice(1);
+      sel.appendChild(o);
+    });
+  });
+}
+
+// State
+let state = {};
+
+function showLoading(text) {
+  document.getElementById('loadingText').textContent = text || 'LOADING...';
+  document.getElementById('loadingOverlay').classList.add('active');
+}
+function hideLoading() { document.getElementById('loadingOverlay').classList.remove('active'); }
+
+async function fetchPokemonOfType(type, gen) {
+  const [minId, maxId] = GEN_RANGES[gen] || GEN_RANGES['all'];
+  if (type === 'any') {
+    const id = Math.floor(Math.random() * (maxId - minId + 1)) + minId;
+    const res = await fetch(`https://pokeapi.co/api/v2/pokemon/${id}`);
+    return res.json();
+  } else {
+    const res = await fetch(`https://pokeapi.co/api/v2/type/${type}`);
+    const data = await res.json();
+    let pool = data.pokemon
+      .map(p => { const parts = p.pokemon.url.split('/'); return parseInt(parts[parts.length-2]); })
+      .filter(id => id >= minId && id <= maxId && id <= 905);
+    if (!pool.length) pool = [Math.floor(Math.random() * (maxId - minId + 1)) + minId];
+    const id = pool[Math.floor(Math.random() * pool.length)];
+    const pRes = await fetch(`https://pokeapi.co/api/v2/pokemon/${id}`);
+    return pRes.json();
+  }
+}
+
+function calcStats(baseStats, level) {
+  const stats = {};
+  baseStats.forEach(s => {
+    const base = s.base_stat;
+    if (s.stat.name === 'hp') {
+      stats.hp = Math.floor(((2 * base + 31) * level) / 100) + level + 10;
+    } else {
+      stats[s.stat.name] = Math.floor(((2 * base + 31) * level) / 100) + 5;
+    }
+  });
+  return stats;
+}
+
+async function buildPokemon(data, level) {
+  const stats = calcStats(data.stats, level);
+  const movePool = data.moves.slice(0, 20);
+  const selectedMoves = shuffleArr(movePool).slice(0, 4);
+  const moves = await Promise.all(selectedMoves.map(async m => {
+    try {
+      const r = await fetch(m.move.url);
+      const md = await r.json();
+      return {
+        name: md.name.replace(/-/g,' '),
+        power: md.power || 40,
+        accuracy: md.accuracy || 95,
+        pp: md.pp || 10,
+        maxPP: md.pp || 10,
+        type: md.type?.name || 'normal',
+        damageClass: md.damage_class?.name || 'physical'
+      };
+    } catch { return { name: 'tackle', power: 40, accuracy: 95, pp: 35, maxPP: 35, type: 'normal', damageClass: 'physical' }; }
+  }));
+  return {
+    name: data.name,
+    sprite: data.sprites.front_default || data.sprites.other?.['official-artwork']?.front_default || '',
+    types: data.types.map(t => t.type.name),
+    level,
+    stats,
+    currentHP: stats.hp,
+    moves
+  };
+}
+
+function shuffleArr(arr) { return [...arr].sort(() => Math.random() - 0.5); }
+
+async function startBattle() {
+  const playerType = document.getElementById('playerType').value;
+  const enemyType = document.getElementById('enemyType').value;
+  const playerLevel = Math.min(100, Math.max(1, parseInt(document.getElementById('playerLevel').value) || 50));
+  const enemyLevel = Math.min(100, Math.max(1, parseInt(document.getElementById('enemyLevel').value) || 50));
+  const gen = document.getElementById('genFilter').value;
+
+  document.getElementById('startBtn').disabled = true;
+  showLoading('FETCHING POKÉMON...');
+
+  try {
+    const [pd, ed] = await Promise.all([
+      fetchPokemonOfType(playerType, gen),
+      fetchPokemonOfType(enemyType, gen)
+    ]);
+    showLoading('LOADING MOVES...');
+    const [player, enemy] = await Promise.all([
+      buildPokemon(pd, playerLevel),
+      buildPokemon(ed, enemyLevel)
+    ]);
+
+    state = { player, enemy, turn: 1, battleOver: false, log: [] };
+
+    document.getElementById('setupPanel').style.display = 'none';
+    document.getElementById('arena').classList.add('active');
+
+    renderPokemon('player', player);
+    renderPokemon('enemy', enemy);
+    renderMoves(player.moves);
+    clearLog();
+    addLog(`A wild ${fmt(enemy.name)} appeared!`, 'system');
+    addLog(`Go! ${fmt(player.name)}!`, 'system');
+  } catch(e) {
+    addLog('Failed to load. Check your connection.', 'system');
+    console.error(e);
+  }
+
+  hideLoading();
+  document.getElementById('startBtn').disabled = false;
+}
+
+function fmt(name) { return name.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '); }
+
+function renderPokemon(side, poke) {
+  document.getElementById(`${side}Sprite`).src = poke.sprite;
+  document.getElementById(`${side}Name`).textContent = fmt(poke.name);
+  document.getElementById(`${side}LevelDisplay`).textContent = `Lv.${poke.level}`;
+  const typesEl = document.getElementById(`${side}Types`);
+  typesEl.innerHTML = poke.types.map(t => `<span class="type-badge t-${t}">${t}</span>`).join('');
+  updateHP(side, poke);
+}
+
+function updateHP(side, poke) {
+  const pct = Math.max(0, poke.currentHP / poke.stats.hp);
+  const fill = document.getElementById(`${side}HPBar`);
+  const text = document.getElementById(`${side}HPText`);
+  fill.style.width = (pct * 100) + '%';
+  fill.style.background = pct > 0.5 ? 'var(--hp-high)' : pct > 0.25 ? 'var(--hp-mid)' : 'var(--hp-low)';
+  text.textContent = `${Math.max(0, poke.currentHP)} / ${poke.stats.hp}`;
+}
+
+function renderMoves(moves) {
+  const grid = document.getElementById('movesGrid');
+  grid.innerHTML = moves.map((m, i) => `
+    <button class="move-btn" onclick="useMove(${i})" ${m.pp <= 0 ? 'disabled' : ''}>
+      <span class="type-badge t-${m.type}" style="margin-bottom:4px;display:inline-block;">${m.type}</span><br>
+      ${fmt(m.name)}
+      <span class="move-pp">PP ${m.pp}/${m.maxPP} &bull; PWR ${m.power}</span>
+    </button>
+  `).join('');
+}
+
+function disableMoves() {
+  document.querySelectorAll('.move-btn').forEach(b => b.disabled = true);
+}
+
+function calcDamage(attacker, move, defender) {
+  const atk = move.damageClass === 'special' ? attacker.stats['special-attack'] : attacker.stats.attack;
+  const def = move.damageClass === 'special' ? defender.stats['special-defense'] : defender.stats.defense;
+  const base = Math.floor(((2 * attacker.level / 5 + 2) * move.power * atk / def) / 50) + 2;
+  const stab = attacker.types.includes(move.type) ? 1.5 : 1;
+  const rand = (Math.floor(Math.random() * 16) + 85) / 100;
+  const hit = Math.random() * 100 <= (move.accuracy || 95);
+  if (!hit) return { dmg: 0, miss: true };
+  return { dmg: Math.max(1, Math.floor(base * stab * rand)), miss: false };
+}
+
+async function useMove(moveIndex) {
+  if (state.battleOver) return;
+  disableMoves();
+
+  const { player, enemy } = state;
+  const move = player.moves[moveIndex];
+  move.pp--;
+
+  // Player attacks
+  addLog(`${fmt(player.name)} used ${fmt(move.name)}!`, 'player');
+  const { dmg, miss } = calcDamage(player, move, enemy);
+  if (miss) {
+    addLog(`${fmt(player.name)}'s attack missed!`, 'info');
+  } else {
+    enemy.currentHP -= dmg;
+    addLog(`Dealt ${dmg} damage to ${fmt(enemy.name)}.`, 'info');
+    animateSprite('enemySprite', 'shake');
+  }
+  updateHP('enemy', enemy);
+
+  if (enemy.currentHP <= 0) {
+    enemy.currentHP = 0;
+    updateHP('enemy', enemy);
+    await delay(400);
+    endBattle(true);
+    return;
+  }
+
+  await delay(600);
+
+  // Enemy attacks
+  const available = enemy.moves.filter(m => m.pp > 0);
+  if (available.length === 0) { addLog(`${fmt(enemy.name)} has no moves left!`, 'enemy'); }
+  else {
+    const eMove = available[Math.floor(Math.random() * available.length)];
+    eMove.pp--;
+    addLog(`${fmt(enemy.name)} used ${fmt(eMove.name)}!`, 'enemy');
+    const { dmg: eDmg, miss: eMiss } = calcDamage(enemy, eMove, player);
+    if (eMiss) {
+      addLog(`${fmt(enemy.name)}'s attack missed!`, 'info');
+    } else {
+      player.currentHP -= eDmg;
+      addLog(`Took ${eDmg} damage!`, 'info');
+      animateSprite('playerSprite', 'shake');
+    }
+    updateHP('player', player);
+  }
+
+  if (player.currentHP <= 0) {
+    player.currentHP = 0;
+    updateHP('player', player);
+    await delay(400);
+    endBattle(false);
+    return;
+  }
+
+  state.turn++;
+  document.getElementById('turnCounter').textContent = `TURN ${state.turn}`;
+  renderMoves(player.moves);
+}
+
+function animateSprite(id, cls) {
+  const el = document.getElementById(id);
+  el.classList.remove('shake','bounce');
+  void el.offsetWidth;
+  el.classList.add(cls);
+  setTimeout(() => el.classList.remove(cls), 500);
+}
+
+function endBattle(playerWon) {
+  state.battleOver = true;
+  const bar = document.getElementById('resultBar');
+  const title = document.getElementById('resultTitle');
+  if (playerWon) {
+    addLog(`${fmt(state.player.name)} wins! 🏆`, 'win');
+    title.textContent = '🏆 VICTORY!';
+    title.className = 'result-title win';
+  } else {
+    addLog(`${fmt(state.player.name)} fainted... 💀`, 'enemy');
+    title.textContent = '💀 DEFEATED';
+    title.className = 'result-title loss';
+  }
+  bar.classList.add('active');
+  document.getElementById('movePanel').style.display = 'none';
+}
+
+function resetBattle() {
+  document.getElementById('arena').classList.remove('active');
+  document.getElementById('resultBar').classList.remove('active');
+  document.getElementById('movePanel').style.display = 'block';
+  document.getElementById('setupPanel').style.display = 'block';
+  document.getElementById('turnCounter').textContent = 'TURN 1';
+}
+
+function addLog(msg, cls='info') {
+  const log = document.getElementById('battleLog');
+  const line = document.createElement('div');
+  line.className = `log-line ${cls}`;
+  line.textContent = `▸ ${msg}`;
+  log.appendChild(line);
+  log.scrollTop = log.scrollHeight;
+}
+
+function clearLog() { document.getElementById('battleLog').innerHTML = ''; }
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+populateTypes();
+</script>
+</body>
+</html>
